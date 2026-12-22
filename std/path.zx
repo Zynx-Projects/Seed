@@ -1,0 +1,61 @@
+// Zynx Standard Library: Cross-Platform Path Utilities (`import "std/path";`).
+
+import "std/mem";
+
+pub fn path_is_abs(str p) => bool {
+    if p.len == 0 { return false; }
+    if p[0] == 47 || p[0] == 92 { return true; }
+    if p.len >= 3 && p[1] == 58 && (p[2] == 47 || p[2] == 92) { return true; }
+    return false;
+}
+
+pub fn path_basename(str p) => str {
+    int i = p.len - 1;
+    while i >= 0 {
+        if p[i] == 47 || p[i] == 92 {
+            return str_from_parts(&p.ptr[i + 1], p.len - i - 1);
+        }
+        i -= 1;
+    }
+    return p;
+}
+
+pub fn path_dirname(str p) => str {
+    int i = p.len - 1;
+    while i >= 0 {
+        if p[i] == 47 || p[i] == 92 {
+            if i == 0 { return "/"; }
+            return str_from_parts(p.ptr, i);
+        }
+        i -= 1;
+    }
+    return ".";
+}
+
+pub fn path_ext(str p) => str {
+    str base = path_basename(p);
+    int i = base.len - 1;
+    while i > 0 {
+        if base[i] == 46 {
+            return str_from_parts(&base.ptr[i + 1], base.len - i - 1);
+        }
+        i -= 1;
+    }
+    return "";
+}
+
+pub fn path_join(str a, str b) => str {
+    if a.len == 0 { return b; }
+    if b.len == 0 { return a; }
+    bool need_sep = a[a.len - 1] != 47 && a[a.len - 1] != 92;
+    int n = a.len + (if need_sep { 1 } else { 0 }) + b.len;
+    *u8 buf = alloc(n);
+    copy_bytes(buf, a.ptr, a.len);
+    int pos = a.len;
+    if need_sep {
+        buf[pos] = 47;
+        pos += 1;
+    }
+    copy_bytes(&buf[pos], b.ptr, b.len);
+    return str_from_parts(buf, n);
+}

@@ -1,0 +1,12 @@
+// Zynx Standard Library: Low-level Memory Primitives (`import "std/mem";`).
+// Cross-platform native runtime bindings (Windows x64 / Linux x64 / macOS ARM64).
+
+@extern("native") fn alloc(int bytes) => *u8;
+@extern("native") fn realloc_bytes(*u8 ptr, int bytes) => *u8;
+@extern("native") fn copy_bytes(*u8 dst, *u8 src, int len) => void;
+@extern("native") fn str_from_parts(*u8 ptr, int len) => str;
+@extern("native") fn free(*u8 ptr) => void;
+// Frees the heap buffer of an owned `str` returned by `read_file`, `read_line`,
+// etc. Never pass string literals, `arg_get`/`env_get` results (borrowed), or an
+// already-freed pointer.
+@extern("native") fn str_free(str s) => void;

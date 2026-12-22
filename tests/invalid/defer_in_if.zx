@@ -1,0 +1,7 @@
+fn noop() => void {}
+
+fn main() => void {
+    if true {
+        defer noop();
+    }
+}

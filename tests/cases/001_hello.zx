@@ -1,0 +1,7 @@
+import "std/console";
+
+fn main() => int {
+    print("Hello, ");
+    println("Zynx!");
+    return 0;
+}

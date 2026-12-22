@@ -1,0 +1,37 @@
+import "std/console";
+
+fn apply(int x, (int) => int f) => int => f(x);
+
+fn trace(int tag) => void {
+    print("[");
+    print_int(tag);
+    print("]");
+}
+
+fn run_defers(bool early) => int {
+    int captured_at_defer = 1;
+    defer trace(captured_at_defer);
+    captured_at_defer = 99;
+
+    if early {
+        return 10;
+    }
+
+    defer trace(2);
+    {
+        defer trace(3);
+    }
+    return 20;
+}
+
+fn main() => int {
+    double = (int n) => int => n * 2;
+    int a = apply(5, double);
+    int b = run_defers(true);
+    print(";");
+    int c = run_defers(false);
+    print(";");
+    print_int(a + b + c);
+    print("\n");
+    return 0;
+}

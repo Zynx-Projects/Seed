@@ -1,0 +1,71 @@
+import "std/console";
+
+fn rotr32(int x, int n) => int {
+    return ((x >> n) | (x << (32 - n))) & 0xFFFFFFFF;
+}
+
+fn main() => int {
+    int a = 0x5A;
+    int b = 0x3C;
+    print_int(a & b);
+    print(":");
+    print_int(a | b);
+    print(":");
+    print_int(a ^ b);
+    print(":");
+    print_int(~0);
+    print(":");
+    print_int(~a);
+    print(":");
+    print_int(1 << 10);
+    print(":");
+    print_int(1024 >> 3);
+    print(":");
+    print_int((-16) >> 2);
+    print(":");
+
+    // Precedence checks
+    print_int(1 | 2 ^ 3 & 6);
+    print(":");
+    print_int(1 + 2 << 3);
+    print(":");
+    print_int(16 >> 1 + 1);
+    print(":");
+    print_bool((5 & 3) == 1 && (5 | 2) == 7 && (5 ^ 3) == 6);
+    print(":");
+
+    // u8 unsigned bitwise & shifts
+    u8 x = 0xF0;
+    u8 nx = ~x;
+    u8 sr = x >> 4;
+    u8 sl = x << 2;
+    int sh = 1;
+    u8 y = 0xAA;
+    y &= 0x0F;
+    y |= 0x30;
+    y ^= 0x15;
+    y <<= sh;
+    y >>= 2;
+    print_int(nx as int);
+    print(":");
+    print_int(sr as int);
+    print(":");
+    print_int(sl as int);
+    print(":");
+    print_int(y as int);
+    print(":");
+
+    // Compound int assignments
+    int m = 29;
+    m %= 10;
+    m <<= 3;
+    m |= 5;
+    m ^= 3;
+    m &= 63;
+    m >>= 1;
+    print_int(m);
+    print(":");
+    print_int(rotr32(0x12345678, 8));
+    print("\n");
+    return 0;
+}

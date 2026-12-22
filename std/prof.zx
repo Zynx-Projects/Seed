@@ -1,0 +1,96 @@
+// Zynx Standard Library: Lightweight ZPROF1 Profiling Trace Recorder (`std/prof`).
+// Emits standard `ZPROF1` traces consumed by the standalone `zxprof` tool.
+
+import "std/time";
+import "std/fs";
+import "std/mem";
+
+int g_prof_base_ns = -1;
+*u8 g_prof_buf = null;
+int g_prof_len = 0;
+int g_prof_cap = 0;
+
+fn prof_ensure(int need) => void {
+    if g_prof_len + need <= g_prof_cap {
+        return;
+    }
+    int ncap = if g_prof_cap == 0 { 4096 } else { g_prof_cap * 2 };
+    while ncap < g_prof_len + need {
+        ncap = ncap * 2;
+    }
+    g_prof_buf = realloc_bytes(g_prof_buf, ncap);
+    g_prof_cap = ncap;
+}
+
+fn prof_append_str(str s) => void {
+    if s.len == 0 { return; }
+    prof_ensure(s.len);
+    copy_bytes(&g_prof_buf[g_prof_len], s.ptr, s.len);
+    g_prof_len += s.len;
+}
+
+fn prof_append_int(int n0) => void {
+    int n = n0;
+    if n < 0 {
+        prof_append_str("-");
+        n = 0 - n;
+    }
+    if n == 0 {
+        prof_append_str("0");
+        return;
+    }
+    *u8 tmp = alloc(32);
+    int k = 0;
+    while n > 0 {
+        tmp[k] = (48 + (n % 10)) as u8;
+        n = n / 10;
+        k += 1;
+    }
+    prof_ensure(k);
+    int i = k - 1;
+    while i >= 0 {
+        g_prof_buf[g_prof_len] = tmp[i];
+        g_prof_len += 1;
+        i -= 1;
+    }
+    free(tmp);
+}
+
+pub fn prof_reset() => void {
+    g_prof_len = 0;
+    g_prof_base_ns = clock_monotonic_ns();
+    prof_append_str("ZPROF1\n");
+}
+
+pub fn prof_begin(str name) => void {
+    if g_prof_base_ns < 0 {
+        prof_reset();
+    }
+    int dt = clock_monotonic_ns() - g_prof_base_ns;
+    if dt < 0 { dt = 0; }
+    prof_append_str("EV B ");
+    prof_append_str(name);
+    prof_append_str(" ");
+    prof_append_int(dt);
+    prof_append_str(" 0\n");
+}
+
+pub fn prof_end(str name) => void {
+    if g_prof_base_ns < 0 {
+        return;
+    }
+    int dt = clock_monotonic_ns() - g_prof_base_ns;
+    if dt < 0 { dt = 0; }
+    prof_append_str("EV E ");
+    prof_append_str(name);
+    prof_append_str(" ");
+    prof_append_int(dt);
+    prof_append_str(" 0\n");
+}
+
+pub fn prof_flush(str path) => bool {
+    if g_prof_buf == null || g_prof_len == 0 {
+        return write_file(path, "ZPROF1\n");
+    }
+    return write_file(path, str_from_parts(g_prof_buf, g_prof_len));
+}

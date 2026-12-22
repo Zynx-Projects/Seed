@@ -1,0 +1,43 @@
+import "std/console";
+
+fn bump(*int counter) => bool {
+    *counter += 1;
+    return true;
+}
+
+fn sign(int x) => int => if x > 0 { 1 } else if x < 0 { -1 } else { 0 };
+
+fn main() => int {
+    total = 0;
+    i = 0;
+    while i < 10 {
+        i += 1;
+        if i % 2 == 0 {
+            continue;
+        }
+        total += i;
+        if i == 7 {
+            break;
+        }
+    }
+
+    int calls = 0;
+    bool sc1 = false && bump(&calls);
+    bool sc2 = true || bump(&calls);
+    bool sc3 = true && bump(&calls);
+
+    {
+        int total = 999;
+        total -= 1;
+    }
+
+    print_int(total);
+    print(":");
+    print_int(calls);
+    print(":");
+    print_int(sign(-5) + sign(0) + sign(9) * 10);
+    print(":");
+    print_bool(!sc1 && sc2 && sc3);
+    print("\n");
+    return 0;
+}

@@ -1,0 +1,109 @@
+import "std/io";
+
+fn triple(int x) => int => x * 3;
+
+fn apply(Fn(int) => int f, int x) => int => f(x);
+
+fn make_adder(int k) => Fn(int) => int {
+    return (int x) => int => x + k;
+}
+
+fn make_counter(int start) => Fn(int) => int {
+    int n = start;
+    return (int delta) => int {
+        n += delta;
+        return n;
+    };
+}
+
+fn make_nested(int a) => Fn(int) => Fn(int) => int {
+    int acc = a;
+    return (int b) => Fn(int) => int {
+        acc += b;
+        return (int c) => int {
+            acc += c;
+            return acc;
+        };
+    };
+}
+
+fn main() => int {
+    // 1. ABI sizes: bare fn = 8 bytes, capturing Fn = 16 bytes
+    print_int(sizeof(fn(int) => int));
+    print(" ");
+    print_int(sizeof(Fn(int) => int));
+    print("\n");
+
+    // 2. Immutable capture
+    val int base = 100;
+    add_base = (int x) => int => x + base;
+    print_int(add_base(23));
+    print("\n");
+
+    // 3. Mutable shared-cell capture across two closures + outer variable
+    int count = 0;
+    Fn() => int inc = () => int {
+        count += 1;
+        return count;
+    };
+    Fn() => int peek = () => int => count;
+    print_int(inc());
+    print(" ");
+    print_int(inc());
+    print(" ");
+    print_int(peek());
+    print(" ");
+    count += 10;
+    print_int(peek());
+    print("\n");
+
+    // 4. Escaping closures from factory functions
+    Fn(int) => int add7 = make_adder(7);
+    print_int(add7(5));
+    print("\n");
+
+    Fn(int) => int c1 = make_counter(10);
+    Fn(int) => int c2 = make_counter(100);
+    print_int(c1(5));
+    print(" ");
+    print_int(c2(20));
+    print(" ");
+    print_int(c1(3));
+    print(" ");
+    print_int(c2(4));
+    print("\n");
+
+    // 5. Bare fn & non-capturing lambda coerced to Fn(...) => R (zero-thunk)
+    fn(int) => int bare = triple;
+    print_int(apply(triple, 4));
+    print(" ");
+    print_int(apply(bare, 5));
+    print(" ");
+    print_int(apply((int x) => int => x + 1, 9));
+    print(" ");
+    print_int(apply(add7, 10));
+    print("\n");
+
+    // 6. Multi-level nested closures sharing mutable outer capture
+    Fn(int) => Fn(int) => int stage1 = make_nested(1);
+    Fn(int) => int stage2 = stage1(10);
+    print_int(stage2(100));
+    print(" ");
+    print_int(stage2(1000));
+    print("\n");
+
+    // 7. Capturing string (aggregate) + immediate invocation + defer closure
+    val str tag = "tag=";
+    Fn(int) => void log_val = (int v) => void {
+        print(tag);
+        print_int(v);
+        print("\n");
+    };
+    {
+        defer log_val(99);
+        print_int(((int x) => int => x + base)(5));
+        print("\n");
+    }
+
+    return 0;
+}

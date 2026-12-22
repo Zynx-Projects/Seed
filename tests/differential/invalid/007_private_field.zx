@@ -1,0 +1,8 @@
+class Secret {
+    private int code = 42;
+}
+
+fn main() => int {
+    s = Secret();
+    return s.code;
+}

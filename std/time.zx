@@ -1,0 +1,6 @@
+// Zynx Standard Library: Monotonic Clock (`import "std/time";`).
+// Cross-platform native runtime bindings (Windows x64 / Linux x64 / macOS ARM64).
+
+// Returns a monotonically increasing timestamp in nanoseconds from an unspecified
+// epoch. Useful for elapsed-time measurement (`t2 - t1`), `--timings`, and profiling.
+@extern("native") fn clock_monotonic_ns() => int;

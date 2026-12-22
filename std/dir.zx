@@ -1,0 +1,249 @@
+// Zynx Standard Library: Directory & Working-Directory Operations (`import "std/dir";`).
+// Cross-platform native runtime bindings (Windows x64 / Linux x64 / macOS ARM64).
+
+import "std/fs";
+import "std/mem";
+
+// Directory & symlink primitives (symlinks are not followed by `is_dir`/`is_file`).
+@extern("native") fn is_dir(str path) => bool;
+@extern("native") fn is_file(str path) => bool;
+@extern("native") fn is_symlink(str path) => bool;
+@extern("native") fn mkdir(str path) => bool;
+@extern("native") fn rmdir(str path) => bool;
+@extern("native") fn dir_open(str path) => int;
+@extern("native") fn dir_next_raw(int handle, *int status_out) => str;
+@extern("native") fn dir_close(int handle) => void;
+@extern("native") fn getcwd_raw(*bool ok_out) => str;
+@extern("native") fn chdir(str path) => bool;
+
+// Owned list of directory entry names returned by `read_dir`.
+// Call `dir_entries_free(&entries)` when done to free each name and the backing buffer.
+struct DirEntries {
+    *str data;
+    int len;
+    int cap;
+}
+
+fn dir_next(int handle) => (int, str) {
+    int status = 0;
+    str name = dir_next_raw(handle, &status);
+    return (status, name);
+}
+
+fn getcwd() => (bool, str) {
+    bool ok = false;
+    str cwd = getcwd_raw(&ok);
+    return (ok, cwd);
+}
+
+fn try_dir_open(str path) => (bool, int) {
+    int h = dir_open(path);
+    if h <= 0 {
+        return (false, -1);
+    }
+    return (true, h);
+}
+
+fn dir_entries_free(*DirEntries entries) => void {
+    int i = 0;
+    while i < entries.len {
+        str_free(entries.data[i]);
+        i += 1;
+    }
+    if entries.data != null {
+        free(entries.data as *u8);
+        entries.data = null;
+    }
+    entries.len = 0;
+    entries.cap = 0;
+}
+
+fn _fs_is_sep(u8 b) => bool {
+    return b == 47 || b == 92;
+}
+
+fn _fs_is_alpha(u8 b) => bool {
+    return (b >= 65 && b <= 90) || (b >= 97 && b <= 122);
+}
+
+fn _fs_join_path(str base, str name) => str {
+    if base.len <= 0 {
+        *u8 copy = alloc(name.len + 1);
+        copy_bytes(copy, name.ptr, name.len);
+        copy[name.len] = 0;
+        return str_from_parts(copy, name.len);
+    }
+    bool need_sep = !_fs_is_sep(base[base.len - 1]);
+    int total = base.len + name.len + (if need_sep { 1 } else { 0 });
+    *u8 buf = alloc(total + 1);
+    copy_bytes(buf, base.ptr, base.len);
+    int pos = base.len;
+    if need_sep {
+        buf[pos] = 47;
+        pos += 1;
+    }
+    copy_bytes(&buf[pos], name.ptr, name.len);
+    buf[total] = 0;
+    return str_from_parts(buf, total);
+}
+
+fn read_dir(str path) => (bool, DirEntries) {
+    DirEntries out = DirEntries { data: null, len: 0, cap: 0 };
+    int h = dir_open(path);
+    if h <= 0 {
+        return (false, out);
+    }
+    loop {
+        int status = 0;
+        str name = dir_next_raw(h, &status);
+        if status == 0 {
+            dir_close(h);
+            return (true, out);
+        }
+        if status < 0 {
+            dir_close(h);
+            dir_entries_free(&out);
+            return (false, out);
+        }
+        if out.len >= out.cap {
+            int ncap = if out.cap == 0 { 16 } else { out.cap * 2 };
+            out.data = realloc_bytes(out.data as *u8, ncap * sizeof(str)) as *str;
+            out.cap = ncap;
+        }
+        out.data[out.len] = name;
+        out.len += 1;
+    }
+    return (true, out);
+}
+
+fn _dir_is_traversable(str path) => bool {
+    if is_dir(path) {
+        return true;
+    }
+    if is_symlink(path) {
+        int dh = dir_open(path);
+        if dh > 0 {
+            dir_close(dh);
+            return true;
+        }
+    }
+    return false;
+}
+
+fn mkdir_all(str path) => bool {
+    if path.len <= 0 {
+        return false;
+    }
+    if _dir_is_traversable(path) {
+        return true;
+    }
+    if is_file(path) || is_symlink(path) {
+        return false;
+    }
+
+    *u8 buf = alloc(path.len + 1);
+    copy_bytes(buf, path.ptr, path.len);
+    buf[path.len] = 0;
+
+    int start = 0;
+    // Skip leading '/', '\', Windows drive 'X:\', or UNC '\\server\share'.
+    if path.len >= 2 && _fs_is_sep(buf[0]) && _fs_is_sep(buf[1]) {
+        int i = 2;
+        int slashes = 0;
+        while i < path.len {
+            if _fs_is_sep(buf[i]) {
+                slashes += 1;
+                if slashes == 2 {
+                    start = i + 1;
+                    break;
+                }
+            }
+            i += 1;
+        }
+        if slashes < 2 {
+            free(buf);
+            return is_dir(path);
+        }
+    } else if path.len >= 2 && _fs_is_alpha(buf[0]) && buf[1] == 58 {
+        start = 2;
+        if path.len >= 3 && _fs_is_sep(buf[2]) {
+            start = 3;
+        }
+    } else if _fs_is_sep(buf[0]) {
+        start = 1;
+    }
+
+    int i = start;
+    while i <= path.len {
+        bool at_end = i == path.len;
+        if at_end || _fs_is_sep(buf[i]) {
+            if i > start {
+                str prefix = str_from_parts(buf, i);
+                if !_dir_is_traversable(prefix) {
+                    if is_file(prefix) || is_symlink(prefix) {
+                        free(buf);
+                        return false;
+                    }
+                    if !mkdir(prefix) {
+                        if !is_dir(prefix) {
+                            free(buf);
+                            return false;
+                        }
+                    }
+                }
+            }
+        }
+        i += 1;
+    }
+
+    bool ok = _dir_is_traversable(path);
+    free(buf);
+    return ok;
+}
+
+fn remove_dir_all(str path) => bool {
+    if is_symlink(path) {
+        if remove_file(path) {
+            return true;
+        }
+        return rmdir(path);
+    }
+    if !is_dir(path) {
+        if is_file(path) {
+            return remove_file(path);
+        }
+        return false;
+    }
+
+    ok, entries = read_dir(path);
+    if !ok {
+        return false;
+    }
+    bool all_ok = true;
+    int i = 0;
+    while i < entries.len {
+        str child = _fs_join_path(path, entries.data[i]);
+        if is_dir(child) {
+            if !remove_dir_all(child) {
+                all_ok = false;
+            }
+        } else if is_symlink(child) {
+            if !remove_file(child) {
+                if !rmdir(child) {
+                    all_ok = false;
+                }
+            }
+        } else {
+            if !remove_file(child) {
+                all_ok = false;
+            }
+        }
+        str_free(child);
+        i += 1;
+    }
+    dir_entries_free(&entries);
+    if !all_ok {
+        return false;
+    }
+    return rmdir(path);
+}

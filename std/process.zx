@@ -1,0 +1,29 @@
+// Zynx Standard Library: Process Execution & Output Capture (`import "std/process";`).
+// Cross-platform native runtime bindings (Windows x64 / Linux x64 / macOS ARM64).
+
+import "std/mem";
+
+// Low-level native primitive. Executes `cmd` and populates `stdout_out` and
+// `stderr_out` with heap-allocated UTF-8 strings (`ptr=null, len=0` when empty
+// or when process launch fails). Returns the child exit code, or `-1` on launch
+// failure. When `clear_path` is `true`, sets `PATH=""` in the child environment.
+@extern("native") fn run_cmd_capture_raw(str cmd, bool clear_path, *str stdout_out, *str stderr_out) => int;
+
+// Executes `cmd` and waits for completion, capturing `(exit_code, stdout, stderr)`.
+// Caller owns both returned strings; release non-empty results with `str_free`
+// (calling `str_free` on an empty string is also safe).
+fn run_capture(str cmd) => (int, str, str) {
+    str out = "";
+    str err = "";
+    int rc = run_cmd_capture_raw(cmd, false, &out, &err);
+    return (rc, out, err);
+}
+
+// Same as `run_capture`, except the child runs with `PATH=""` so bare executable
+// lookups in `PATH` fail while explicit/absolute paths still resolve.
+fn run_capture_clean(str cmd) => (int, str, str) {
+    str out = "";
+    str err = "";
+    int rc = run_cmd_capture_raw(cmd, true, &out, &err);
+    return (rc, out, err);
+}

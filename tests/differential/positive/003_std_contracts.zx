@@ -1,0 +1,37 @@
+import "std/io";
+import "std/os";
+import "std/mem";
+
+fn main() => int {
+    println(env_or("ZYNX_DIFF_MISSING_ENV", "fallback"));
+    println(arg_or(99, "-7"));
+
+    int os = os_id();
+    int arch = arch_id();
+    bool host_ok = (os == OS_LINUX && arch == ARCH_X64)
+        || (os == OS_WINDOWS && arch == ARCH_X64)
+        || (os == OS_MACOS && arch == ARCH_ARM64);
+    if host_ok {
+        println("host-ok");
+    } else {
+        println("host-bad");
+    }
+
+    bool have = false;
+    str content = "";
+    have, content = try_read_file("/definitely/missing/zynx-diff.txt");
+    print_bool(have);
+    println("");
+    if have {
+        str_free(content);
+    }
+
+    bool sized = true;
+    int size = 0;
+    sized, size = try_file_size("/definitely/missing/zynx-diff.txt");
+    print_bool(sized);
+    print(" ");
+    print_int(size);
+    println("");
+    return 0;
+}

@@ -1,0 +1,121 @@
+// Zynx Standard Library: High-Level RAII Collections (`import "std/collections";`).
+// Provides `IntList` (growable vector) and `StrIntMap` (hash map) with automatic RAII cleanup.
+
+import "std/mem";
+import "std/result";
+
+pub class IntList {
+    private *int data;
+    private int count;
+    private int cap;
+
+    pub IntList() {
+        this.data = null;
+        this.count = 0;
+        this.cap = 0;
+    }
+
+    ~IntList() {
+        if this.data != null {
+            free(this.data as *u8);
+            this.data = null;
+        }
+        this.count = 0;
+        this.cap = 0;
+    }
+
+    pub fn push(int item) => void {
+        if this.count >= this.cap {
+            int ncap = if this.cap == 0 { 8 } else { this.cap * 2 };
+            this.data = realloc_bytes(this.data as *u8, ncap * 8) as *int;
+            this.cap = ncap;
+        }
+        this.data[this.count] = item;
+        this.count += 1;
+    }
+
+    pub fn pop() => OptionInt {
+        if this.count == 0 {
+            return none_int();
+        }
+        this.count -= 1;
+        return some_int(this.data[this.count]);
+    }
+
+    pub fn get(int idx) => OptionInt {
+        if idx < 0 || idx >= this.count {
+            return none_int();
+        }
+        return some_int(this.data[idx]);
+    }
+
+    pub fn len() => int {
+        return this.count;
+    }
+
+    pub fn sum() => int {
+        int acc = 0;
+        int i = 0;
+        while i < this.count {
+            acc += this.data[i];
+            i += 1;
+        }
+        return acc;
+    }
+}
+
+pub class StrIntMap {
+    private *str keys;
+    private *int vals;
+    private int count;
+    private int cap;
+
+    pub StrIntMap() {
+        this.keys = null;
+        this.vals = null;
+        this.count = 0;
+        this.cap = 0;
+    }
+
+    ~StrIntMap() {
+        if this.keys != null { free(this.keys as *u8); this.keys = null; }
+        if this.vals != null { free(this.vals as *u8); this.vals = null; }
+        this.count = 0;
+        this.cap = 0;
+    }
+
+    pub fn put(str key, int v) => void {
+        int i = 0;
+        while i < this.count {
+            if this.keys[i] == key {
+                this.vals[i] = v;
+                return;
+            }
+            i += 1;
+        }
+        if this.count >= this.cap {
+            int ncap = if this.cap == 0 { 8 } else { this.cap * 2 };
+            this.keys = realloc_bytes(this.keys as *u8, ncap * sizeof(str)) as *str;
+            this.vals = realloc_bytes(this.vals as *u8, ncap * 8) as *int;
+            this.cap = ncap;
+        }
+        this.keys[this.count] = key;
+        this.vals[this.count] = v;
+        this.count += 1;
+    }
+
+    pub fn get(str key) => OptionInt {
+        int i = 0;
+        while i < this.count {
+            if this.keys[i] == key {
+                return some_int(this.vals[i]);
+            }
+            i += 1;
+        }
+        return none_int();
+    }
+
+    pub fn len() => int {
+        return this.count;
+    }
+}

@@ -1,0 +1,213 @@
+// Zynx Standard Library: Optional Console I/O (`import "std/console";`).
+// Minimal native OS stream primitives + pure-Zynx formatting, line input, and `printf`.
+
+import "std/mem";
+
+// Minimal native primitives (stdout/stderr raw bytes & stdin raw byte)
+@extern("native") fn print(str msg) => void;
+@extern("native") fn eprint(str msg) => void;
+@extern("native") fn read_byte() => int;
+
+fn _print_range(str s, int start, int end) => void {
+    int n = end - start;
+    if n <= 0 {
+        return;
+    }
+    *u8 buf = alloc(n);
+    int i = 0;
+    while i < n {
+        buf[i] = s[start + i];
+        i += 1;
+    }
+    print(str_from_parts(buf, n));
+    free(buf);
+}
+
+// Line & stderr helpers
+fn println(str msg) => void {
+    print(msg);
+    print("\n");
+}
+
+fn eprintln(str msg) => void {
+    eprint(msg);
+    eprint("\n");
+}
+
+// Native OS stdout/stderr writes are unbuffered; kept for API compatibility.
+fn flush_stdout() => void {
+    return;
+}
+
+fn flush_stderr() => void {
+    return;
+}
+
+// Formatted scalar output
+fn print_bool(bool value) => void {
+    if value {
+        print("true");
+    } else {
+        print("false");
+    }
+}
+
+fn print_int(int value) => void {
+    if value == 0 {
+        print("0");
+        return;
+    }
+    *u8 buf = alloc(32);
+    int count = 0;
+    int n = value;
+    bool neg = n < 0;
+    if !neg {
+        n = -n;
+    }
+    while n < 0 {
+        int digit = -(n % 10);
+        buf[count] = (48 + digit) as u8;
+        count += 1;
+        n = n / 10;
+    }
+    if neg {
+        buf[count] = 45;
+        count += 1;
+    }
+    int l = 0;
+    int r = count - 1;
+    while l < r {
+        u8 tmp = buf[l];
+        buf[l] = buf[r];
+        buf[r] = tmp;
+        l += 1;
+        r -= 1;
+    }
+    print(str_from_parts(buf, count));
+    free(buf);
+}
+
+fn print_float(float value) => void {
+    float v = value;
+    if v < 0.0 {
+        print("-");
+        v = -v;
+    }
+    int int_part = v as int;
+    print_int(int_part);
+    int frac = ((v - (int_part as float)) * 1000000.0) as int;
+    if frac <= 0 {
+        return;
+    }
+    print(".");
+    int thresh = 100000;
+    while frac < thresh {
+        print("0");
+        thresh = thresh / 10;
+    }
+    while frac % 10 == 0 {
+        frac = frac / 10;
+    }
+    print_int(frac);
+}
+
+// Console line input. `read_line_checked` distinguishes an immediate EOF
+// `(false, "")` from a blank line `(true, "")`; on success the returned string
+// is heap-owned and can be released with `str_free`.
+fn read_line_checked() => (bool, str) {
+    int cap = 64;
+    *u8 buf = alloc(cap);
+    int len = 0;
+    int eof = 0;
+    loop {
+        int ch = read_byte();
+        if ch < 0 {
+            eof = 1;
+            break;
+        }
+        if ch == 10 {
+            break;
+        }
+        if len + 2 > cap {
+            cap = cap * 2;
+            buf = realloc_bytes(buf, cap);
+        }
+        buf[len] = ch as u8;
+        len += 1;
+    }
+    bool read_any = len > 0;
+    if len > 0 && buf[len - 1] == 13 {
+        len -= 1;
+    }
+    if eof == 1 && !read_any {
+        free(buf);
+        return (false, "");
+    }
+    buf[len] = 0;
+    return (true, str_from_parts(buf, len));
+}
+
+fn read_line() => str {
+    ok, line = read_line_checked();
+    if !ok {
+        *u8 empty = alloc(1);
+        empty[0] = 0;
+        return str_from_parts(empty, 0);
+    }
+    return line;
+}
+
+fn input(str msg) => str {
+    print(msg);
+    return read_line();
+}
+
+// Formatted output (`printf(x)`, `printf("{x}")`, `printf("{}", x...)`)
+fn printf(any v) => void {
+    match v {
+        str s => print(s),
+        int n => print_int(n),
+        u8 b => print_int(b as int),
+        float f => print_float(f),
+        bool ok => print_bool(ok),
+    }
+}
+
+fn printf(str fmt, ...any args) => void {
+    int i = 0;
+    int arg_idx = 0;
+    int seg_start = 0;
+    while i < fmt.len {
+        u8 c = fmt[i];
+        if c == 123 {
+            if i + 1 < fmt.len && fmt[i + 1] == 123 {
+                _print_range(fmt, seg_start, i + 1);
+                i += 2;
+                seg_start = i;
+                continue;
+            }
+            if i + 1 < fmt.len && fmt[i + 1] == 125 {
+                _print_range(fmt, seg_start, i);
+                if arg_idx < args.len {
+                    printf(args[arg_idx]);
+                    arg_idx += 1;
+                }
+                i += 2;
+                seg_start = i;
+                continue;
+            }
+            i += 1;
+        } else if c == 125 {
+            if i + 1 < fmt.len && fmt[i + 1] == 125 {
+                _print_range(fmt, seg_start, i + 1);
+                i += 2;
+                seg_start = i;
+                continue;
+            }
+            i += 1;
+        } else {
+            i += 1;
+        }
+    }
+    _print_range(fmt, seg_start, fmt.len);
+}

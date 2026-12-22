@@ -1,0 +1,26 @@
+import "std/console";
+
+fn id<T>(T x) => T {
+    return x;
+}
+
+fn add(int a, int b) => int => a + b;
+fn add(str a, str b) => str => a;
+
+fn sum(...int xs) => int {
+    int acc = 0;
+    for x : xs {
+        acc += x;
+    }
+    return acc;
+}
+
+fn main() => int {
+    int n = id(4);
+    str s = add("a", "b");
+    bool b = id(true);
+    printf("{} {} {}\n", n + sum(1, 2, 3), s, b);
+    int v = 42;
+    printf("v={v}\n");
+    return 0;
+}

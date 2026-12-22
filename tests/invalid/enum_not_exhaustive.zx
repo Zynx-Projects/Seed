@@ -1,0 +1,10 @@
+enum Color {
+    Red,
+    Blue,
+}
+
+fn code(Color c) => int => match c {
+    Red => 1,
+};
+
+fn main() => void {}

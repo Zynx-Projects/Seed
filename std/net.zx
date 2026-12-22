@@ -1,0 +1,5 @@
+// Zynx standard library: networking (v0.1 draft).
+// Cross-platform constants and wrappers are supplied by the runtime in
+// Task 4/5; this file only fixes the first extern contract.
+
+@extern("c") fn socket(int domain, int type, int proto) => int;

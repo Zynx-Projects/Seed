@@ -1,0 +1,78 @@
+// Parser showcase for Zynx v0.1.
+// This file is syntax-only until Tasks 3-4 add Sema and C codegen.
+
+import "std/console";
+import "std/mem";
+
+struct Node {
+    int value;
+    *Node next;
+}
+
+enum Value {
+    Nil,
+    Int(int),
+    Str(str),
+}
+
+val int OP_ADD = 0x01;
+
+fn add(int a, int b) => int {
+    return a + b;
+}
+
+fn max(int a, int b) => int => if a > b { a } else { b };
+
+fn sign(int x) => int => if x > 0 { 1 } else if x < 0 { -1 } else { 0 };
+
+fn pair() => (int, bool) => (1, true);
+
+fn divmod(int a, int b) => (int, int) => (a / b, a % b);
+
+fn is_truthy(Value v) => bool {
+    return match v {
+        Nil => false,
+        Int(n) => n != 0,
+        Str(s) => s.len > 0,
+    };
+}
+
+fn process() => void {
+    *u8 buf = alloc(4096);
+    defer free(buf);
+    print_int(OP_ADD);
+}
+
+fn main() => int {
+    Node node = Node { value: 7, next: null };
+    *Node head = null;
+    Value value = Value::Int(42);
+    Value empty = Value::Nil;
+    []u8 data = [1, 2, 3];
+    int node_size = sizeof(Node) as int;
+    int total = 0;
+    int i = 0;
+
+    while i < 3 {
+        total += data[i] as int;
+        i += 1;
+        if i == 2 { continue; }
+        if i == 3 { break; }
+    }
+
+    handler = (int code) => void {
+        print_int(code);
+    };
+    handler(node.value);
+
+    quotient, remainder = divmod(total, 2);
+    doubled = (int x) => int => x * 2;
+    print("Zynx parser showcase\n");
+    print_int(node_size + quotient + remainder + doubled(sign(1)));
+
+    if (head == null) {
+        return total + max(1, 2) + is_truthy(value) as int;
+    } else {
+        return 0;
+    }
+}

@@ -1,0 +1,15 @@
+class Base {
+    pub fn foo() => int {
+        return 1;
+    }
+}
+
+class Sub : Base {
+    pub override fn foo() => int {
+        return 2;
+    }
+}
+
+fn main() => int {
+    return 0;
+}

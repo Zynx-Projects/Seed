@@ -1,0 +1,29 @@
+import "std/console";
+import "std/mem";
+
+struct Node {
+    int value;
+    *Node next;
+}
+
+fn sum_list(*Node head) => int {
+    int acc = 0;
+    *Node cur = head;
+    while cur != null {
+        acc += cur.value;
+        cur = cur.next;
+    }
+    return acc;
+}
+
+fn main() => int {
+    *Node second = alloc(sizeof(Node)) as *Node;
+    defer free(second as *u8);
+    second.value = 30;
+    second.next = null;
+
+    Node first = Node { value: 12, next: second };
+    print_int(sum_list(&first));
+    print("\n");
+    return 0;
+}

@@ -1,0 +1,83 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify-and-build:
+    name: Verify & Build (${{ matrix.label }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: windows-x64
+            os: windows-latest
+            is_windows: true
+          - label: linux-x64
+            os: ubuntu-latest
+            is_windows: false
+          - label: macos-arm64
+            os: macos-latest
+            is_windows: false
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust stable toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Verify freeze invariants & privacy (Windows)
+        if: matrix.is_windows
+        shell: pwsh
+        run: |
+          pwsh -NoProfile -ExecutionPolicy Bypass -File .agents/skills/seed-freeze-provenance/scripts/verify_seed.ps1
+          pwsh -NoProfile -ExecutionPolicy Bypass -File .agents/skills/zynx-privacy-audit/scripts/check_privacy.ps1 -Strict
+
+      - name: Verify freeze invariants & privacy (POSIX)
+        if: ${{ !matrix.is_windows }}
+        shell: bash
+        run: |
+          bash .agents/skills/seed-freeze-provenance/scripts/verify_seed.sh
+          bash .agents/skills/zynx-privacy-audit/scripts/check_privacy.sh --strict
+
+      - name: Build zynxc-seed (release, locked)
+        shell: bash
+        run: cargo build --release --locked -p zynxc-seed
+
+      - name: Smoke test zynxc-seed (Windows)
+        if: matrix.is_windows
+        shell: pwsh
+        run: |
+          $seed = "target/release/zynxc-seed.exe"
+          & $seed --version
+          if ($LASTEXITCODE -ne 0) { throw "zynxc-seed --version failed" }
+          $hello = Join-Path $env:RUNNER_TEMP "hello_seed.exe"
+          & $seed build --std-dir std --target ${{ matrix.label }} tests/hello.zx -o $hello
+          if ($LASTEXITCODE -ne 0) { throw "zynxc-seed build failed" }
+          $out = (& $hello | Out-String).Trim()
+          if ($out -ne "Hello, Zynx!") { throw "unexpected output: $out" }
+
+      - name: Smoke test zynxc-seed (POSIX)
+        if: ${{ !matrix.is_windows }}
+        shell: bash
+        run: |
+          seed="target/release/zynxc-seed"
+          "$seed" --version
+          hello="$RUNNER_TEMP/hello_seed"
+          "$seed" build --std-dir std --target "${{ matrix.label }}" tests/hello.zx -o "$hello"
+          out="$("$hello")"
+          if [ "$out" != "Hello, Zynx!" ]; then
+            echo "unexpected output: $out" >&2
+            exit 1
+          fi

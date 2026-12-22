@@ -1,0 +1,3 @@
+import "std/does_not_exist";
+
+fn main() => int => 0;

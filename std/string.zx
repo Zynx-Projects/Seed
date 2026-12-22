@@ -1,0 +1,134 @@
+// Zynx Standard Library: High-Level String & RAII StringBuilder (`import "std/string";`).
+
+import "std/mem";
+
+pub fn str_starts_with(str s, str prefix) => bool {
+    if prefix.len > s.len { return false; }
+    int i = 0;
+    while i < prefix.len {
+        if s[i] != prefix[i] { return false; }
+        i += 1;
+    }
+    return true;
+}
+
+pub fn str_ends_with(str s, str suffix) => bool {
+    if suffix.len > s.len { return false; }
+    int off = s.len - suffix.len;
+    int i = 0;
+    while i < suffix.len {
+        if s[off + i] != suffix[i] { return false; }
+        i += 1;
+    }
+    return true;
+}
+
+pub fn str_contains(str s, str needle) => bool {
+    if needle.len == 0 { return true; }
+    if needle.len > s.len { return false; }
+    int limit = s.len - needle.len;
+    int i = 0;
+    while i <= limit {
+        bool ok = true;
+        int j = 0;
+        while j < needle.len {
+            if s[i + j] != needle[j] {
+                ok = false;
+                break;
+            }
+            j += 1;
+        }
+        if ok { return true; }
+        i += 1;
+    }
+    return false;
+}
+
+pub fn str_trim(str s) => str {
+    int a = 0;
+    while a < s.len && (s[a] == 32 || s[a] == 9 || s[a] == 10 || s[a] == 13) {
+        a += 1;
+    }
+    int b = s.len;
+    while b > a && (s[b - 1] == 32 || s[b - 1] == 9 || s[b - 1] == 10 || s[b - 1] == 13) {
+        b -= 1;
+    }
+    if b <= a { return ""; }
+    return str_from_parts(&s.ptr[a], b - a);
+}
+
+pub class StringBuilder {
+    private *u8 buf;
+    private int count;
+    private int cap;
+
+    pub StringBuilder() {
+        this.buf = null;
+        this.count = 0;
+        this.cap = 0;
+    }
+
+    ~StringBuilder() {
+        if this.buf != null {
+            free(this.buf);
+            this.buf = null;
+        }
+        this.count = 0;
+        this.cap = 0;
+    }
+
+    private fn ensure(int extra) => void {
+        if this.count + extra <= this.cap { return; }
+        int ncap = if this.cap == 0 { 64 } else { this.cap * 2 };
+        while ncap < this.count + extra { ncap = ncap * 2; }
+        this.buf = realloc_bytes(this.buf, ncap);
+        this.cap = ncap;
+    }
+
+    pub fn append(str s) => void {
+        if s.len == 0 { return; }
+        this.ensure(s.len);
+        copy_bytes(&this.buf[this.count], s.ptr, s.len);
+        this.count += s.len;
+    }
+
+    pub fn append_byte(u8 ch) => void {
+        this.ensure(1);
+        this.buf[this.count] = ch;
+        this.count += 1;
+    }
+
+    pub fn append_int(int n0) => void {
+        int n = n0;
+        if n < 0 {
+            this.append_byte(45);
+            n = 0 - n;
+        }
+        if n == 0 {
+            this.append_byte(48);
+            return;
+        }
+        *u8 tmp = alloc(32);
+        int k = 0;
+        while n > 0 {
+            tmp[k] = (48 + (n % 10)) as u8;
+            n = n / 10;
+            k += 1;
+        }
+        int i = k - 1;
+        while i >= 0 {
+            this.append_byte(tmp[i]);
+            i -= 1;
+        }
+        free(tmp);
+    }
+
+    pub fn len() => int {
+        return this.count;
+    }
+
+    pub fn view() => str {
+        if this.buf == null || this.count == 0 { return ""; }
+        return str_from_parts(this.buf, this.count);
+    }
+}

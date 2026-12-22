@@ -1,0 +1,42 @@
+import "std/console";
+
+fn trace(int tag) => void {
+    print("[");
+    print_int(tag);
+    print("]");
+}
+
+fn run_defers(bool early) => int {
+    defer trace(1);
+    if early {
+        return 10;
+    }
+    defer trace(2);
+    return 20;
+}
+
+fn main() => int {
+    int sum = 0;
+    int i = 0;
+    loop {
+        i++;
+        if i == 2 {
+            continue;
+        }
+        sum += i;
+        if i == 4 {
+            break;
+        }
+    }
+    for int j = 0; j < 3; j++ {
+        sum += j;
+    }
+    double = (int n) => int => n * 2;
+    print_int(sum + double(5));
+    println("");
+    int a = run_defers(true);
+    int b = run_defers(false);
+    print_int(a + b);
+    println("");
+    return 0;
+}

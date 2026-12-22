@@ -1,0 +1,5 @@
+// Zynx Standard Library: Convenience I/O facade (`import "std/io";`).
+// Re-exports optional console I/O and basic file I/O modules.
+
+import "std/console";
+import "std/fs";

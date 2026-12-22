@@ -1,0 +1,45 @@
+import "std/console";
+import "std/result";
+import "std/string";
+import "std/collections";
+import "std/path";
+
+fn safe_div(int a, int b) => ResultInt {
+    if b == 0 {
+        return err_int("division by zero");
+    }
+    return ok_int(a / b);
+}
+
+fn main() => int {
+    // 1. RAII StringBuilder
+    StringBuilder sb = StringBuilder();
+    sb.append("Zynx-");
+    sb.append_int(1);
+    sb.append(".0");
+
+    // 2. RAII IntList
+    IntList list = IntList();
+    list.push(10);
+    list.push(20);
+    list.push(12);
+
+    // 3. RAII StrIntMap
+    StrIntMap mp = StrIntMap();
+    mp.put("alpha", 7);
+    mp.put("beta", 35);
+    int msum = unwrap_or_int(mp.get("alpha"), 0) + unwrap_or_int(mp.get("beta"), 0);
+    int miss = unwrap_or_int(mp.get("gamma"), -1);
+
+    // 4. ResultInt & path utilities
+    int d1 = result_unwrap_or(safe_div(84, 2), -1);
+    int d2 = result_unwrap_or(safe_div(84, 0), -9);
+    str jp = path_join("src/app", "main.zx");
+    str joined = "Zynx" + " " + "v1.0.0";
+
+    printf("sb={} sum={} map={} miss={} div={}/{} base={} ext={} trim={} cat={}\n",
+        sb.view(), list.sum(), msum, miss, d1, d2, path_basename(jp), path_ext(jp), str_trim("  ok  "), joined);
+    str_free(jp);
+    str_free(joined);
+    return 0;
+}

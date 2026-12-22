@@ -1,0 +1,50 @@
+// Zynx Standard Library: Ergonomic Option & Result Types (`import "std/result";`).
+
+pub struct OptionInt {
+    bool has_value;
+    int value;
+}
+
+pub fn some_int(int v) => OptionInt {
+    return OptionInt { has_value: true, value: v };
+}
+
+pub fn none_int() => OptionInt {
+    return OptionInt { has_value: false, value: 0 };
+}
+
+pub fn unwrap_or_int(OptionInt opt, int fallback) => int {
+    return if opt.has_value { opt.value } else { fallback };
+}
+
+pub struct ResultInt {
+    bool ok;
+    int value;
+    str error;
+}
+
+pub fn ok_int(int v) => ResultInt {
+    return ResultInt { ok: true, value: v, error: "" };
+}
+
+pub fn err_int(str msg) => ResultInt {
+    return ResultInt { ok: false, value: 0, error: msg };
+}
+
+pub fn result_unwrap_or(ResultInt r, int fallback) => int {
+    return if r.ok { r.value } else { fallback };
+}
+
+pub struct ResultStr {
+    bool ok;
+    str value;
+    str error;
+}
+
+pub fn ok_str(str v) => ResultStr {
+    return ResultStr { ok: true, value: v, error: "" };
+}
+
+pub fn err_str(str msg) => ResultStr {
+    return ResultStr { ok: false, value: "", error: msg };
+}

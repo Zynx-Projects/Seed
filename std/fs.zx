@@ -1,0 +1,33 @@
+// Zynx Standard Library: Basic File I/O (`import "std/fs";`).
+// Cross-platform native runtime bindings (Windows x64 / Linux x64 / macOS ARM64).
+
+@extern("native") fn read_file(str path) => str;
+@extern("native") fn write_file(str path, str content) => bool;
+@extern("native") fn append_file(str path, str content) => bool;
+@extern("native") fn file_exists(str path) => bool;
+@extern("native") fn file_size(str path) => int;
+@extern("native") fn remove_file(str path) => bool;
+@extern("native") fn rename_file(str old_path, str new_path) => bool;
+
+// Checked helpers. `read_file` returns an empty string both for an empty file
+// and for most errors, so these wrappers use `file_size` to disambiguate the
+// common cases. A permission error on a zero-length file is still ambiguous.
+fn try_read_file(str path) => (bool, str) {
+    int size = file_size(path);
+    if size < 0 {
+        return (false, "");
+    }
+    str content = read_file(path);
+    if size > 0 && content.len == 0 {
+        return (false, "");
+    }
+    return (true, content);
+}
+
+fn try_file_size(str path) => (bool, int) {
+    int size = file_size(path);
+    if size < 0 {
+        return (false, 0);
+    }
+    return (true, size);
+}

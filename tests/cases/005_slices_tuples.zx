@@ -1,0 +1,33 @@
+import "std/console";
+
+fn divmod(int a, int b) => (int, int) => (a / b, a % b);
+
+fn make_bytes() => []u8 {
+    return [10, 20, 30];
+}
+
+fn main() => int {
+    []u8 empty = [];
+    []u8 data = make_bytes();
+    int sum = 0;
+    int i = 0;
+    while i < data.len {
+        sum += data[i] as int;
+        i += 1;
+    }
+
+    int q = 0;
+    q, r = divmod(sum, 7);
+
+    print_bool(empty == null);
+    print(":");
+    print_int(data.len);
+    print(":");
+    print_int(sum);
+    print(":");
+    print_int(q);
+    print(":");
+    print_int(r);
+    print("\n");
+    return 0;
+}

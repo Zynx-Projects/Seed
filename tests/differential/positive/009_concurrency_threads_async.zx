@@ -1,0 +1,86 @@
+import "std/console";
+import "std/sync";
+import "std/thread";
+import "std/async";
+
+struct SharedState {
+    AtomicInt atomic_sum;
+    Mutex lock;
+    int mutex_sum;
+    WaitGroup wg;
+}
+
+fn worker_fn(*u8 raw) => void {
+    *SharedState st = raw as *SharedState;
+    int i = 0;
+    while i < 1000 {
+        atomic_fetch_add(&st.atomic_sum, 1);
+        mutex_lock(&st.lock);
+        st.mutex_sum += 1;
+        mutex_unlock(&st.lock);
+        i += 1;
+    }
+    wg_done(&st.wg);
+}
+
+struct StepCtx {
+    int remaining;
+    int acc;
+}
+
+fn poll_step(*u8 raw) => bool {
+    *StepCtx ctx = raw as *StepCtx;
+    if ctx.remaining <= 0 {
+        return true;
+    }
+    ctx.acc += ctx.remaining;
+    ctx.remaining -= 1;
+    return ctx.remaining == 0;
+}
+
+fn main() => int {
+    SharedState st = SharedState {
+        atomic_sum: atomic_new(0),
+        lock: mutex_new(),
+        mutex_sum: 0,
+        wg: wg_new(),
+    };
+    wg_add(&st.wg, 4);
+    Thread t1 = spawn_thread(worker_fn, &st as *u8);
+    Thread t2 = spawn_thread(worker_fn, &st as *u8);
+    Thread t3 = spawn_thread(worker_fn, &st as *u8);
+    Thread t4 = spawn_thread(worker_fn, &st as *u8);
+    wg_wait(&st.wg);
+    join_thread(t1);
+    join_thread(t2);
+    join_thread(t3);
+    join_thread(t4);
+
+    // Channel test
+    IntChannel ch = chan_new(4);
+    chan_send(&ch, 10);
+    chan_send(&ch, 20);
+    chan_send(&ch, 12);
+    chan_close(&ch);
+    int ch_sum = 0;
+    while true {
+        bool ok = false;
+        int v = 0;
+        ok, v = chan_recv(&ch);
+        if !ok { break; }
+        ch_sum += v;
+    }
+    chan_free(&ch);
+
+    // Cooperative async executor test
+    StepCtx c1 = StepCtx { remaining: 5, acc: 0 }; // 5+4+3+2+1 = 15
+    StepCtx c2 = StepCtx { remaining: 4, acc: 0 }; // 4+3+2+1 = 10
+    Executor ex = exec_new();
+    exec_spawn(&ex, poll_step, &c1 as *u8);
+    exec_spawn(&ex, poll_step, &c2 as *u8);
+    exec_run(&ex);
+    exec_free(&ex);
+
+    printf("atomic={} mutex={} chan={} async={}\n", atomic_load(&st.atomic_sum), st.mutex_sum, ch_sum, c1.acc + c2.acc);
+    return 0;
+}

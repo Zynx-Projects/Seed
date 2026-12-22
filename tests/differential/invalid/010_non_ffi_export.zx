@@ -1,0 +1,7 @@
+@export("c") pub fn bad_export(str s) => int {
+    return s.len;
+}
+
+fn main() => int {
+    return 0;
+}

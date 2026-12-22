@@ -1,0 +1,5 @@
+fn main() => int {
+    int outer = 5;
+    (int) => int f = (int x) => int => x + outer;
+    return f(1);
+}

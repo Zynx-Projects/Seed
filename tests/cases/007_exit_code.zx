@@ -1,0 +1,6 @@
+import "std/console";
+
+fn main() => int {
+    println("exiting with 7");
+    return 7;
+}

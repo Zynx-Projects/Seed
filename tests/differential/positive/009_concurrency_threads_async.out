@@ -1,0 +1,1 @@
+atomic=4000 mutex=4000 chan=42 async=25

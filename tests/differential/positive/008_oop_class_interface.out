@@ -1,0 +1,22 @@
+ids=1,2,tag=100
+drop Counter 2
+defer-mid
+drop Counter 1
+total=2
+adder=22
+val_area=12
+super_desc=rect
+s1_area=30
+s2_area=49
+is=1011
+down=49,0
+printable=rect:31
+printable=square:50
+~Rect 30
+~Shape rect
+~Square
+~Rect 49
+~Shape rect
+~Rect 12
+~Shape rect
+drop Counter 10

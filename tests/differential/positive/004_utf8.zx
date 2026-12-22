@@ -1,0 +1,15 @@
+import "std/console";
+
+fn main() => int {
+    str s = "中文✓";
+    int i = 0;
+    for val ch : s {
+        if i > 0 {
+            print(" ");
+        }
+        print_int(ch as int);
+        i++;
+    }
+    println("");
+    return 0;
+}

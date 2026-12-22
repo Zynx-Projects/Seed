@@ -1,0 +1,26 @@
+import "std/console";
+import "../../../compiler_zx/native/arm64_asm";
+
+fn main() => int {
+    bool ok = true;
+    ok = ok && aa_branch_in_range(ABR_B26, 33554431);
+    ok = ok && aa_branch_in_range(ABR_B26, -33554432);
+    ok = ok && !aa_branch_in_range(ABR_B26, 33554432);
+    ok = ok && !aa_branch_in_range(ABR_B26, -33554433);
+    ok = ok && aa_branch_in_range(ABR_BL26, 33554431);
+    ok = ok && !aa_branch_in_range(ABR_BL26, 33554432);
+    ok = ok && aa_branch_in_range(ABR_BCOND19, 262143);
+    ok = ok && aa_branch_in_range(ABR_BCOND19, -262144);
+    ok = ok && !aa_branch_in_range(ABR_BCOND19, 262144);
+    ok = ok && !aa_branch_in_range(ABR_BCOND19, -262145);
+    ok = ok && aa_branch_in_range(ABR_CBZ19, 262143);
+    ok = ok && !aa_branch_in_range(ABR_CBZ19, 262144);
+    ok = ok && aa_branch_in_range(ABR_CBNZ19, -262144);
+    ok = ok && !aa_branch_in_range(ABR_CBNZ19, -262145);
+    if ok {
+        println("ok");
+    } else {
+        println("bad");
+    }
+    return 0;
+}

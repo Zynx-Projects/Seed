@@ -1,0 +1,19 @@
+// Zynx Standard Library: OS Threads (`import "std/thread";`).
+// Cross-platform native OS threads (pthreads on macOS, clone/futex on Linux, CreateThread on Windows).
+
+import "std/sync";
+
+@extern("native") fn thread_spawn(fn(*u8) => void entry, *u8 arg) => int;
+@extern("native") fn thread_join(int handle) => bool;
+
+pub struct Thread {
+    int handle;
+}
+
+pub fn spawn_thread(fn(*u8) => void entry, *u8 arg) => Thread {
+    return Thread { handle: thread_spawn(entry, arg) };
+}
+
+pub fn join_thread(Thread t) => bool {
+    return thread_join(t.handle);
+}

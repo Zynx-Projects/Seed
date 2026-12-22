@@ -1,0 +1,3 @@
+upstream_repo = Zynx
+seed_remote   = https://github.com/Zynx-Projects/Seed.git
+source_commit = 77e879d6ebcd53347ad10c2ceb7338aed5ed1623

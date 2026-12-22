@@ -1,0 +1,8 @@
+// Zynx v0.1 sample program. Lexer fixture; build/run lands in Task 4.
+
+@extern("c") fn print(str msg) => void;
+
+fn main() => int {
+    print("Hello, Zynx!\n");
+    return 0;
+}

@@ -1,0 +1,16 @@
+[package]
+name = "zynxc-seed"
+version = "1.0.0"
+edition = "2021"
+publish = false
+description = "Zynx Rust bootstrap seed compiler (used to bootstrap the self-hosted zynxc compiler)"
+
+[lib]
+name = "zynxc_seed"
+path = "src/lib.rs"
+
+[[bin]]
+name = "zynxc-seed"
+path = "src/main.rs"
+
+[dependencies]

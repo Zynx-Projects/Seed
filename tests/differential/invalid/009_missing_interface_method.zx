@@ -1,0 +1,11 @@
+interface Named {
+    fn name() => str;
+}
+
+class Thing : Named {
+    pub int id = 1;
+}
+
+fn main() => int {
+    return 0;
+}

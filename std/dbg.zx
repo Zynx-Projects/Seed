@@ -1,0 +1,62 @@
+// Zynx Standard Library: Isolated Debugger Support Module (`import "std/dbg";`).
+// Only imported by `tools/zxdb`; never linked into ordinary user binaries.
+// All target memory reads/writes perform explicit bounds & null validation.
+
+import "std/fs";
+import "std/mem";
+import "std/os";
+import "std/process";
+
+pub val int DBG_MAX_MEM_IO = 65536;
+
+pub struct DbgRunResult {
+    bool ok;
+    int exit_code;
+    str stdout_text;
+    str stderr_text;
+}
+
+// Validate target address and length before any memory read/write.
+pub fn dbg_validate_range(int addr, int len) => bool {
+    if addr <= 0 { return false; }
+    if len <= 0 || len > DBG_MAX_MEM_IO { return false; }
+    return true;
+}
+
+// Checked read from an in-memory binary/image buffer (returns false instead of crashing).
+pub fn dbg_read_checked(*u8 base, int base_len, int off, *u8 dst, int len) => bool {
+    if base == null || dst == null { return false; }
+    if off < 0 || len <= 0 || len > DBG_MAX_MEM_IO { return false; }
+    if off + len > base_len { return false; }
+    copy_bytes(dst, &base[off], len);
+    return true;
+}
+
+// Checked write to a target buffer (returns false instead of crashing).
+pub fn dbg_write_checked(*u8 base, int base_len, int off, *u8 src, int len) => bool {
+    if base == null || src == null { return false; }
+    if off < 0 || len <= 0 || len > DBG_MAX_MEM_IO { return false; }
+    if off + len > base_len { return false; }
+    copy_bytes(&base[off], src, len);
+    return true;
+}
+
+// Launch target executable under controlled child execution with stdout/stderr capture.
+pub fn dbg_launch_child(str binary_path) => DbgRunResult {
+    if !file_exists(binary_path) {
+        return DbgRunResult { ok: false, exit_code: -1, stdout_text: "", stderr_text: "binary not found" };
+    }
+    int rc = -1;
+    str out = "";
+    str err = "";
+    rc, out, err = run_capture(binary_path);
+    return DbgRunResult { ok: rc >= 0, exit_code: rc, stdout_text: out, stderr_text: err };
+}
+
+pub fn dbg_platform_backend_name() => str {
+    int os = os_id();
+    if os == OS_LINUX { return "linux-ptrace"; }
+    if os == OS_WINDOWS { return "windows-debug-api"; }
+    if os == OS_MACOS { return "macos-posix-spawn"; }
+    return "unknown";
+}

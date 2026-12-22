@@ -1,0 +1,82 @@
+import "std/console";
+import "std/dir";
+import "std/fs";
+import "std/mem";
+import "std/os";
+import "std/process";
+import "std/time";
+
+fn main() => int {
+    int t0 = clock_monotonic_ns();
+    int acc = 0;
+    int i = 0;
+    while i < 10000 {
+        acc += (i ^ 0x5A) & 15;
+        i += 1;
+    }
+    int t1 = clock_monotonic_ns();
+    bool mono_ok = t0 > 0 && t1 >= t0 && acc > 0;
+
+    bool cwd_ok = false;
+    str cwd = str_from_parts(null, 0);
+    cwd_ok, cwd = getcwd();
+    bool cwd_nonempty = cwd_ok && cwd.len > 0;
+    if cwd_ok {
+        str_free(cwd);
+    }
+
+    int os = os_id();
+    str root = if os == OS_WINDOWS {
+        "C:\\Windows\\Temp\\zynx_diff_006"
+    } else {
+        "/tmp/zynx_diff_006"
+    };
+    str nested = if os == OS_WINDOWS {
+        "C:\\Windows\\Temp\\zynx_diff_006\\a\\b"
+    } else {
+        "/tmp/zynx_diff_006/a/b"
+    };
+    str fpath = if os == OS_WINDOWS {
+        "C:\\Windows\\Temp\\zynx_diff_006\\a\\b\\hi.txt"
+    } else {
+        "/tmp/zynx_diff_006/a/b/hi.txt"
+    };
+
+    if is_dir(root) {
+        remove_dir_all(root);
+    }
+    bool mk_ok = mkdir_all(nested);
+    bool wr_ok = write_file(fpath, "zynx");
+    bool d_ok = is_dir(nested) && is_file(fpath) && !is_dir(fpath);
+
+    bool rd_ok = false;
+    DirEntries ents = DirEntries { data: null, len: 0, cap: 0 };
+    rd_ok, ents = read_dir(nested);
+    bool found_hi = rd_ok && ents.len == 1 && ents.data[0] == "hi.txt";
+    dir_entries_free(&ents);
+
+    bool rm_ok = remove_dir_all(root) && !is_dir(root);
+
+    str cmd = if os == OS_WINDOWS {
+        "cmd /c echo cap_ok"
+    } else {
+        "/bin/sh -c 'printf cap_ok'"
+    };
+    int rc = -1;
+    str out = str_from_parts(null, 0);
+    str err = str_from_parts(null, 0);
+    rc, out, err = run_capture(cmd);
+    bool cap_ok = rc == 0 && out.len >= 6 && out[0] == 99 && out[5] == 107;
+    str_free(out);
+    str_free(err);
+
+    print_bool(mono_ok);
+    print(":");
+    print_bool(cwd_nonempty);
+    print(":");
+    print_bool(mk_ok && wr_ok && d_ok && found_hi && rm_ok);
+    print(":");
+    print_bool(cap_ok);
+    print("\n");
+    return 0;
+}

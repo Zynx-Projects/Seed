@@ -1,0 +1,3 @@
+// Zynx Standard Library manifest.
+module std;
+version "1.0.0";

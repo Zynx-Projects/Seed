@@ -1,0 +1,252 @@
+// Zynx Standard Library: Pure-Zynx JSON Parser & Serializer (`import "std/json";`).
+// Zero external dependencies; designed for DAP, package manifests, and tooling.
+
+import "std/mem";
+
+pub struct JsonBuf {
+    *u8 data;
+    int len;
+    int cap;
+}
+
+pub fn jb_new() => JsonBuf {
+    return JsonBuf { data: null, len: 0, cap: 0 };
+}
+
+fn jb_ensure(*JsonBuf b, int add) => void {
+    if b.len + add <= b.cap { return; }
+    int ncap = if b.cap == 0 { 256 } else { b.cap * 2 };
+    while ncap < b.len + add { ncap = ncap * 2; }
+    b.data = realloc_bytes(b.data, ncap);
+    b.cap = ncap;
+}
+
+pub fn jb_push_byte(*JsonBuf b, u8 ch) => void {
+    jb_ensure(b, 1);
+    b.data[b.len] = ch;
+    b.len += 1;
+}
+
+pub fn jb_raw(*JsonBuf b, str s) => void {
+    if s.len == 0 { return; }
+    jb_ensure(b, s.len);
+    copy_bytes(&b.data[b.len], s.ptr, s.len);
+    b.len += s.len;
+}
+
+pub fn jb_int(*JsonBuf b, int n0) => void {
+    int n = n0;
+    if n < 0 {
+        jb_push_byte(b, 45);
+        n = 0 - n;
+    }
+    if n == 0 {
+        jb_push_byte(b, 48);
+        return;
+    }
+    *u8 tmp = alloc(32);
+    int k = 0;
+    while n > 0 {
+        tmp[k] = (48 + (n % 10)) as u8;
+        n = n / 10;
+        k += 1;
+    }
+    int i = k - 1;
+    while i >= 0 {
+        jb_push_byte(b, tmp[i]);
+        i -= 1;
+    }
+    free(tmp);
+}
+
+pub fn jb_bool(*JsonBuf b, bool v) => void {
+    if v { jb_raw(b, "true"); } else { jb_raw(b, "false"); }
+}
+
+pub fn jb_str(*JsonBuf b, str s) => void {
+    jb_push_byte(b, 34);
+    int i = 0;
+    while i < s.len {
+        int c = s[i] as int;
+        if c == 34 { jb_raw(b, "\\\""); }
+        else if c == 92 { jb_raw(b, "\\\\"); }
+        else if c == 10 { jb_raw(b, "\\n"); }
+        else if c == 13 { jb_raw(b, "\\r"); }
+        else if c == 9 { jb_raw(b, "\\t"); }
+        else { jb_push_byte(b, c as u8); }
+        i += 1;
+    }
+    jb_push_byte(b, 34);
+}
+
+pub fn jb_as_str(*JsonBuf b) => str {
+    if b.data == null { return ""; }
+    return str_from_parts(b.data, b.len);
+}
+
+pub fn jb_free(*JsonBuf b) => void {
+    if b.data != null { free(b.data); }
+    b.data = null;
+    b.len = 0;
+    b.cap = 0;
+}
+
+// =========================================================================
+// Lightweight JSON scanner & field extractors
+// =========================================================================
+
+fn json_skip_ws(str s, int pos0) => int {
+    int pos = pos0;
+    while pos < s.len {
+        int c = s[pos] as int;
+        if c == 32 || c == 9 || c == 10 || c == 13 {
+            pos += 1;
+        } else {
+            break;
+        }
+    }
+    return pos;
+}
+
+fn json_skip_string(str s, int pos0) => int {
+    int pos = pos0 + 1; // skip opening '"'
+    while pos < s.len {
+        int c = s[pos] as int;
+        if c == 92 {
+            pos += 2;
+        } else if c == 34 {
+            return pos + 1;
+        } else {
+            pos += 1;
+        }
+    }
+    return s.len;
+}
+
+fn json_skip_value(str s, int pos0) => int {
+    int pos = json_skip_ws(s, pos0);
+    if pos >= s.len { return pos; }
+    int c = s[pos] as int;
+    if c == 34 {
+        return json_skip_string(s, pos);
+    }
+    if c == 123 || c == 91 {
+        int depth = 0;
+        while pos < s.len {
+            int ch = s[pos] as int;
+            if ch == 34 {
+                pos = json_skip_string(s, pos);
+                continue;
+            }
+            if ch == 123 || ch == 91 { depth += 1; }
+            else if ch == 125 || ch == 93 {
+                depth -= 1;
+                pos += 1;
+                if depth <= 0 { return pos; }
+                continue;
+            }
+            pos += 1;
+        }
+        return s.len;
+    }
+    while pos < s.len {
+        int ch = s[pos] as int;
+        if ch == 44 || ch == 125 || ch == 93 || ch == 32 || ch == 9 || ch == 10 || ch == 13 {
+            break;
+        }
+        pos += 1;
+    }
+    return pos;
+}
+
+fn json_unescape_str(str raw) => str {
+    if raw.len < 2 || raw[0] != 34 { return raw; }
+    JsonBuf out = jb_new();
+    int i = 1;
+    int end = raw.len - 1;
+    while i < end {
+        int c = raw[i] as int;
+        if c == 92 && i + 1 < end {
+            int nx = raw[i + 1] as int;
+            if nx == 110 { jb_push_byte(&out, 10); }
+            else if nx == 114 { jb_push_byte(&out, 13); }
+            else if nx == 116 { jb_push_byte(&out, 9); }
+            else { jb_push_byte(&out, nx as u8); }
+            i += 2;
+        } else {
+            jb_push_byte(&out, c as u8);
+            i += 1;
+        }
+    }
+    return jb_as_str(&out);
+}
+
+// Find top-level field `key` inside JSON object `obj_json` and return raw value slice.
+pub fn json_find_raw(str obj_json, str key) => (bool, str) {
+    int pos = json_skip_ws(obj_json, 0);
+    if pos >= obj_json.len || obj_json[pos] != 123 {
+        return (false, "");
+    }
+    pos += 1;
+    while pos < obj_json.len {
+        pos = json_skip_ws(obj_json, pos);
+        if pos >= obj_json.len || obj_json[pos] == 125 {
+            break;
+        }
+        if obj_json[pos] != 34 {
+            break;
+        }
+        int k_end = json_skip_string(obj_json, pos);
+        str k_raw = str_from_parts(&obj_json.ptr[pos], k_end - pos);
+        str k_name = json_unescape_str(k_raw);
+        pos = json_skip_ws(obj_json, k_end);
+        if pos >= obj_json.len || obj_json[pos] != 58 {
+            return (false, "");
+        }
+        pos = json_skip_ws(obj_json, pos + 1);
+        int v_start = pos;
+        int v_end = json_skip_value(obj_json, pos);
+        if k_name == key {
+            return (true, str_from_parts(&obj_json.ptr[v_start], v_end - v_start));
+        }
+        pos = json_skip_ws(obj_json, v_end);
+        if pos < obj_json.len && obj_json[pos] == 44 {
+            pos += 1;
+        }
+    }
+    return (false, "");
+}
+
+pub fn json_get_str(str obj_json, str key) => (bool, str) {
+    bool ok = false;
+    str raw = "";
+    ok, raw = json_find_raw(obj_json, key);
+    if !ok || raw.len < 2 || raw[0] != 34 {
+        return (false, "");
+    }
+    return (true, json_unescape_str(raw));
+}
+
+pub fn json_get_int(str obj_json, str key) => (bool, int) {
+    bool ok = false;
+    str raw = "";
+    ok, raw = json_find_raw(obj_json, key);
+    if !ok || raw.len == 0 {
+        return (false, 0);
+    }
+    int i = 0;
+    bool neg = false;
+    if raw[0] == 45 {
+        neg = true;
+        i = 1;
+    }
+    if i >= raw.len { return (false, 0); }
+    int v = 0;
+    while i < raw.len {
+        int b = raw[i] as int;
+        if b < 48 || b > 57 { return (false, 0); }
+        v = v * 10 + (b - 48);
+        i += 1;
+    }
+    return (true, if neg { 0 - v } else { v });
+}

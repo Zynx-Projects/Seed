@@ -1,0 +1,185 @@
+import "std/console";
+
+interface Printable {
+    fn label() => str;
+    fn score() => int;
+}
+
+class Counter {
+    pub static int total = 0;
+    private int id;
+    pub int tag = 100;
+
+    pub Counter(int id) {
+        this.id = id;
+        Counter::total += 1;
+    }
+
+    pub ~Counter() {
+        print("drop Counter ");
+        print_int(this.id);
+        print("\n");
+    }
+
+    pub fn get_id() => int {
+        return this.id;
+    }
+
+    pub fn make_adder(int delta) => Fn(int) => int {
+        return (int x) => int {
+            return this.id + delta + x;
+        };
+    }
+
+    pub static fn get_total() => int {
+        return Counter::total;
+    }
+}
+
+class Shape {
+    protected str kind;
+
+    pub Shape(str kind) {
+        this.kind = kind;
+    }
+
+    pub ~Shape() {
+        print("~Shape ");
+        println(this.kind);
+    }
+
+    pub virtual fn area() => int {
+        return 0;
+    }
+
+    pub virtual fn describe() => str {
+        return this.kind;
+    }
+}
+
+class Rect : Shape, Printable {
+    private int w;
+    private int h;
+
+    pub Rect(int w, int h) : super("rect") {
+        this.w = w;
+        this.h = h;
+    }
+
+    pub ~Rect() {
+        print("~Rect ");
+        print_int(this.w * this.h);
+        print("\n");
+    }
+
+    pub override fn area() => int {
+        return this.w * this.h;
+    }
+
+    pub override fn describe() => str {
+        return super.describe();
+    }
+
+    pub virtual fn label() => str {
+        return this.kind;
+    }
+
+    pub fn score() => int {
+        return this.area() + 1;
+    }
+}
+
+class Square : Rect {
+    pub Square(int side) : super(side, side) {
+    }
+
+    pub ~Square() {
+        println("~Square");
+    }
+
+    pub override fn label() => str {
+        return "square";
+    }
+}
+
+fn show_printable(Printable p) {
+    print("printable=");
+    print(p.label());
+    print(":");
+    print_int(p.score());
+    print("\n");
+}
+
+fn test_raii_and_defer() {
+    c1 = Counter(1);
+    defer println("defer-mid");
+    c2 = Counter(2);
+    print("ids=");
+    print_int(c1.get_id());
+    print(",");
+    print_int(c2.get_id());
+    print(",tag=");
+    print_int(c1.tag);
+    print("\n");
+}
+
+fn main() => int {
+    test_raii_and_defer();
+    print("total=");
+    print_int(Counter::get_total());
+    print("\n");
+
+    // Closure capturing `this`
+    c3 = Counter(10);
+    adder = c3.make_adder(5);
+    print("adder=");
+    print_int(adder(7));
+    print("\n");
+
+    // Stack value devirtualized call
+    r_val = Rect(3, 4);
+    print("val_area=");
+    print_int(r_val.area());
+    print("\n");
+    print("super_desc=");
+    println(r_val.describe());
+
+    // Heap polymorphic dispatch + RTTI + interface
+    *Shape s1 = new Rect(5, 6);
+    *Shape s2 = new Square(7);
+    print("s1_area=");
+    print_int(s1.area());
+    print("\n");
+    print("s2_area=");
+    print_int(s2.area());
+    print("\n");
+
+    print("is=");
+    print_int(if s1 is Rect { 1 } else { 0 });
+    print_int(if s1 is Square { 1 } else { 0 });
+    print_int(if s2 is Rect { 1 } else { 0 });
+    print_int(if s2 is Square { 1 } else { 0 });
+    print("\n");
+
+    down_ok = s2 as *Square;
+    down_bad = s1 as *Square;
+    print("down=");
+    print_int(if down_ok != null { down_ok.area() } else { -1 });
+    print(",");
+    print_int(if down_bad != null { 1 } else { 0 });
+    print("\n");
+
+    // Interface fat pointer (static & dynamic)
+    Printable p1 = s1 as Printable;
+    show_printable(p1);
+    Printable p2 = down_ok;
+    show_printable(p2);
+
+    // Null-safe delete + virtual dtor dispatch
+    *Shape nil_shape = null;
+    delete nil_shape;
+    delete s1;
+    delete s2;
+
+    return 0;
+}

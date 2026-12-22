@@ -1,0 +1,25 @@
+// Optional interactive CLI console I/O demo (native backend).
+// Console I/O is loaded explicitly via the optional `std/console` module:
+//   zynxc run tests/console_demo.zx
+
+import "std/console";
+
+fn main() => int {
+    str name = input("Name: ");
+    print("Hello, ");
+    println(name);
+    flush_stdout();
+
+    str lang = read_line();
+    print("Lang: ");
+    println(lang);
+
+    int ch = read_byte();
+    print("Byte: ");
+    print_int(ch);
+    println("");
+
+    eprintln("console-io-ok");
+    flush_stderr();
+    return 0;
+}

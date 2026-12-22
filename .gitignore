@@ -1,0 +1,9 @@
+/target/
+/bootstrap_rs/target/
+/bootstrap/stage0/
+/.zynx-build/
+*.exe
+*.pdb
+*.ilk
+.DS_Store
+Thumbs.db

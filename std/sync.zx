@@ -1,0 +1,80 @@
+// Zynx Standard Library: Synchronization & Atomics (`import "std/sync";`).
+// Cross-platform lock-free atomics, Mutex, and WaitGroup.
+
+@extern("native") fn sleep_ms(int ms) => void;
+@extern("native") fn atomic_add(*int ptr, int delta) => int;
+@extern("native") fn atomic_cas(*int ptr, int expected, int desired) => bool;
+
+pub struct AtomicInt {
+    int value;
+}
+
+pub fn atomic_new(int initial) => AtomicInt {
+    return AtomicInt { value: initial };
+}
+
+pub fn atomic_load(*AtomicInt a) => int {
+    return atomic_add(&a.value, 0);
+}
+
+pub fn atomic_fetch_add(*AtomicInt a, int delta) => int {
+    return atomic_add(&a.value, delta);
+}
+
+pub fn atomic_compare_exchange(*AtomicInt a, int expected, int desired) => bool {
+    return atomic_cas(&a.value, expected, desired);
+}
+
+pub struct Mutex {
+    int state; // 0 = unlocked, 1 = locked
+}
+
+pub fn mutex_new() => Mutex {
+    return Mutex { state: 0 };
+}
+
+pub fn mutex_try_lock(*Mutex m) => bool {
+    return atomic_cas(&m.state, 0, 1);
+}
+
+pub fn mutex_lock(*Mutex m) => void {
+    int spins = 0;
+    while !atomic_cas(&m.state, 0, 1) {
+        spins += 1;
+        if spins > 64 {
+            sleep_ms(1);
+            spins = 0;
+        }
+    }
+}
+
+pub fn mutex_unlock(*Mutex m) => void {
+    atomic_cas(&m.state, 1, 0);
+}
+
+pub struct WaitGroup {
+    int count;
+}
+
+pub fn wg_new() => WaitGroup {
+    return WaitGroup { count: 0 };
+}
+
+pub fn wg_add(*WaitGroup wg, int delta) => void {
+    atomic_add(&wg.count, delta);
+}
+
+pub fn wg_done(*WaitGroup wg) => void {
+    atomic_add(&wg.count, -1);
+}
+
+pub fn wg_wait(*WaitGroup wg) => void {
+    int spins = 0;
+    while atomic_add(&wg.count, 0) > 0 {
+        spins += 1;
+        if spins > 64 {
+            sleep_ms(1);
+            spins = 0;
+        }
+    }
+}

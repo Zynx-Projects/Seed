@@ -1,0 +1,44 @@
+// Zynx Standard Library: OS, Process, Environment & Arguments (`import "std/os";`).
+// Cross-platform native runtime bindings (Linux=1, Windows=2, macOS=3).
+
+import "std/console";
+
+val int OS_LINUX = 1;
+val int OS_WINDOWS = 2;
+val int OS_MACOS = 3;
+
+val int ARCH_X64 = 1;
+val int ARCH_ARM64 = 2;
+
+@extern("native") fn arg_count() => int;
+@extern("native") fn arg_get(int index) => str;
+@extern("native") fn env_get(str name) => str;
+@extern("native") fn os_id() => int;
+@extern("native") fn arch_id() => int;
+@extern("native") fn run_cmd(str cmd) => int;
+@extern("native") fn exit_proc(int code) => void;
+
+fn panic(str msg) => void {
+    eprint("panic: ");
+    eprintln(msg);
+    exit_proc(1);
+}
+
+// Environment/argument helpers return borrowed process-lifetime strings.
+fn env_or(str name, str fallback) => str {
+    str value = env_get(name);
+    if value.len == 0 {
+        return fallback;
+    }
+    return value;
+}
+
+fn arg_or(int index, str fallback) => str {
+    if index < 0 {
+        return fallback;
+    }
+    if index >= arg_count() {
+        return fallback;
+    }
+    return arg_get(index);
+}

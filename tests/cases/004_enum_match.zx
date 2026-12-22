@@ -1,0 +1,37 @@
+import "std/console";
+
+enum Value {
+    Nil,
+    Int(int),
+    Str(str),
+}
+
+fn eval(Value v) => int {
+    return match v {
+        Nil => 0,
+        Int(n) => n * 2,
+        Str(s) => s.len,
+    };
+}
+
+fn label(str s) => int => match s {
+    "alpha" => 1,
+    "beta" => 2,
+    _ => 9,
+};
+
+fn main() => int {
+    print_int(eval(Value::Nil));
+    print(",");
+    print_int(eval(Value::Int(21)));
+    print(",");
+    print_int(eval(Value::Str("zynx")));
+    print(",");
+    print_int(label("beta") + label("other"));
+    print(",");
+    str a = "abc";
+    str b = "abc";
+    print_bool(a == b && a != "xyz");
+    print("\n");
+    return 0;
+}

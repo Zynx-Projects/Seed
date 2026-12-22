@@ -1,0 +1,150 @@
+// Zynx Standard Library: Cooperative Async Executor & Thread-Safe Channel (`import "std/async";`).
+
+import "std/mem";
+import "std/sync";
+
+pub struct IntChannel {
+    Mutex lock;
+    *int ring;
+    int cap;
+    int head;
+    int tail;
+    int count;
+    bool closed;
+}
+
+pub fn chan_new(int capacity) => IntChannel {
+    int c = if capacity < 1 { 1 } else { capacity };
+    return IntChannel {
+        lock: mutex_new(),
+        ring: alloc(c * 8) as *int,
+        cap: c,
+        head: 0,
+        tail: 0,
+        count: 0,
+        closed: false,
+    };
+}
+
+pub fn chan_free(*IntChannel ch) => void {
+    if ch.ring != null {
+        free(ch.ring as *u8);
+        ch.ring = null;
+    }
+}
+
+pub fn chan_close(*IntChannel ch) => void {
+    mutex_lock(&ch.lock);
+    ch.closed = true;
+    mutex_unlock(&ch.lock);
+}
+
+pub fn chan_try_send(*IntChannel ch, int item) => bool {
+    mutex_lock(&ch.lock);
+    if ch.closed || ch.count >= ch.cap {
+        mutex_unlock(&ch.lock);
+        return false;
+    }
+    ch.ring[ch.tail] = item;
+    ch.tail = (ch.tail + 1) % ch.cap;
+    ch.count += 1;
+    mutex_unlock(&ch.lock);
+    return true;
+}
+
+pub fn chan_send(*IntChannel ch, int item) => bool {
+    while true {
+        mutex_lock(&ch.lock);
+        if ch.closed {
+            mutex_unlock(&ch.lock);
+            return false;
+        }
+        if ch.count < ch.cap {
+            ch.ring[ch.tail] = item;
+            ch.tail = (ch.tail + 1) % ch.cap;
+            ch.count += 1;
+            mutex_unlock(&ch.lock);
+            return true;
+        }
+        mutex_unlock(&ch.lock);
+        sleep_ms(1);
+    }
+    return false;
+}
+
+pub fn chan_recv(*IntChannel ch) => (bool, int) {
+    while true {
+        mutex_lock(&ch.lock);
+        if ch.count > 0 {
+            int item = ch.ring[ch.head];
+            ch.head = (ch.head + 1) % ch.cap;
+            ch.count -= 1;
+            mutex_unlock(&ch.lock);
+            return (true, item);
+        }
+        if ch.closed {
+            mutex_unlock(&ch.lock);
+            return (false, 0);
+        }
+        mutex_unlock(&ch.lock);
+        sleep_ms(1);
+    }
+    return (false, 0);
+}
+
+// Cooperative poll-based task executor: task returns true when complete, false to yield.
+pub struct AsyncTask {
+    fn(*u8) => bool poll;
+    *u8 ctx;
+    bool done;
+}
+
+pub struct Executor {
+    *AsyncTask tasks;
+    int len;
+    int cap;
+}
+
+pub fn exec_new() => Executor {
+    return Executor { tasks: null, len: 0, cap: 0 };
+}
+
+pub fn exec_spawn(*Executor ex, fn(*u8) => bool poll_fn, *u8 ctx) => void {
+    if ex.len >= ex.cap {
+        int ncap = if ex.cap == 0 { 16 } else { ex.cap * 2 };
+        ex.tasks = realloc_bytes(ex.tasks as *u8, ncap * sizeof(AsyncTask)) as *AsyncTask;
+        ex.cap = ncap;
+    }
+    ex.tasks[ex.len] = AsyncTask { poll: poll_fn, ctx: ctx, done: false };
+    ex.len += 1;
+}
+
+pub fn exec_run(*Executor ex) => void {
+    while true {
+        int pending = 0;
+        int i = 0;
+        while i < ex.len {
+            if !ex.tasks[i].done {
+                fn(*u8) => bool p = ex.tasks[i].poll;
+                if p(ex.tasks[i].ctx) {
+                    ex.tasks[i].done = true;
+                } else {
+                    pending += 1;
+                }
+            }
+            i += 1;
+        }
+        if pending == 0 {
+            break;
+        }
+    }
+}
+
+pub fn exec_free(*Executor ex) => void {
+    if ex.tasks != null {
+        free(ex.tasks as *u8);
+        ex.tasks = null;
+    }
+    ex.len = 0;
+    ex.cap = 0;
+}
